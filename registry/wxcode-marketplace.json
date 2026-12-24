@@ -2,8 +2,11 @@
   "$schema": "https://open-design.ai/schemas/marketplace.v1.json",
   "specVersion": "1.0.0",
   "name": "wxcode-design-plugins",
-  "version": "0.3.0",
-  "owner": "GilbertoAbrao",
+  "version": "0.4.0",
+  "owner": {
+    "name": "WXCode",
+    "url": "https://github.com/GilbertoAbrao/wxcode-design-plugins"
+  },
   "trust": "community",
   "metadata": {
     "title": "WXCode Design Plugins",
