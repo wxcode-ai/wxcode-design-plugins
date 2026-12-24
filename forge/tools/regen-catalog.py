@@ -33,7 +33,9 @@ Modes:
               print ``wrote <path> · <N> entries``.
     --check   regenerate in memory and compare to the on-disk catalog IGNORING
               ``metadata.updatedAt``; exit 1 if they differ (stale), 0 if
-              current. Prints a clear status line.
+              current. Prints a clear status line. When the fork catalog is
+              present it also exits 1 if top-level ``version`` or ``owner``
+              differ between the two catalogs.
 
 stdlib only.
 """
@@ -269,6 +271,17 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(f"stale: {path} differs from regenerated catalog · {n} entries [{label}]")
                 stale = True
+        if len(targets) == 2:
+            a = json.loads(targets[0][0].read_text(encoding="utf-8"))
+            b = json.loads(targets[1][0].read_text(encoding="utf-8"))
+            for key in ("version", "owner"):
+                if a.get(key) != b.get(key):
+                    print(
+                        f"stale: top-level {key} differs between catalogs: "
+                        f"{targets[0][0]} = {a.get(key)!r} · "
+                        f"{targets[1][0]} = {b.get(key)!r}"
+                    )
+                    stale = True
         if fork_missing:
             # Surfaced, not fatal: an absent local fork checkout cannot be
             # verified, but a misconfigured run must still see the warning.

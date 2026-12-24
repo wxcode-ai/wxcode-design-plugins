@@ -237,6 +237,12 @@ class DualCatalogTest(unittest.TestCase):
         self.catalog_path = registry / "wxcode-marketplace.json"
         self.catalog_path.write_text(json.dumps(_seed_catalog()), encoding="utf-8")
 
+        # --check requires equal top-level version/owner across both catalogs.
+        primary = json.loads(self.catalog_path.read_text(encoding="utf-8"))
+        primary["version"] = "0.4.0"
+        primary["owner"] = {"name": "WXCode", "url": "https://example.invalid"}
+        self.catalog_path.write_text(json.dumps(primary), encoding="utf-8")
+
         # Fork catalog with a DISTINCT top-level (object owner, no community
         # trust) to prove regen preserves the fork's own metadata.
         self.fork_path = self.repo / "fork" / "open-design-marketplace.json"
@@ -298,6 +304,28 @@ class DualCatalogTest(unittest.TestCase):
         stale = self._run("--check", "--fork-catalog", str(self.fork_path))
         self.assertEqual(stale.returncode, 1, stale.stdout + stale.stderr)
         self.assertIn("open-design fork", stale.stdout)
+
+    def test_check_flags_version_or_owner_drift(self) -> None:
+        self._run("--fork-catalog", str(self.fork_path))
+        for key, value in (("version", "0.3.0"), ("owner", "GilbertoAbrao")):
+            primary = json.loads(self.catalog_path.read_text(encoding="utf-8"))
+            orig = primary[key]
+            primary[key] = value
+            self.catalog_path.write_text(json.dumps(primary), encoding="utf-8")
+            res = self._run("--check", "--fork-catalog", str(self.fork_path))
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn(f"top-level {key} differs", res.stdout)
+            primary[key] = orig
+            self.catalog_path.write_text(json.dumps(primary), encoding="utf-8")
+        ok = self._run("--check", "--fork-catalog", str(self.fork_path))
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+    def test_default_regen_keeps_version_and_owner(self) -> None:
+        self._run("--fork-catalog", str(self.fork_path))
+        primary = json.loads(self.catalog_path.read_text(encoding="utf-8"))
+        fork = json.loads(self.fork_path.read_text(encoding="utf-8"))
+        self.assertEqual(primary["version"], "0.4.0")
+        self.assertEqual(fork["owner"], {"name": "WXCode", "url": "https://example.invalid"})
 
     def test_missing_fork_warns_but_succeeds(self) -> None:
         missing = self.repo / "nope" / "open-design-marketplace.json"
